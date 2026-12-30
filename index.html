@@ -771,7 +771,7 @@
         <div class="lg:col-span-5 rounded-lg border border-purple-500/30 bg-[#0b0e15] flex flex-col max-h-64 overflow-hidden">
           <div class="bg-[#141726] border-b border-borderDark px-3 py-2 flex items-center justify-between">
             <span class="text-[10px] font-mono font-bold text-purple-300 uppercase tracking-wider">
-              <i class="fa-solid fa-list-ol mr-1.5"></i> Up Next Queue (<span id="queueCount">0</span>)
+              <i class="fa-solid fa-list-ol mr-1.5"></i> Queue &amp; Played (<span id="queueCount">0</span>)
             </span>
             <button id="clearQueueBtn" class="text-[10px] font-mono text-slate-400 hover:text-red-400">Clear</button>
           </div>
@@ -808,6 +808,33 @@
       el.style.opacity = '1';
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+    }
+
+    // Fetch exact YouTube video title via public oEmbed (no API key required)
+    const ytTitleCache = new Map();
+    async function fetchYouTubeTitle(videoId) {
+      if (!videoId) return null;
+      if (ytTitleCache.has(videoId)) return ytTitleCache.get(videoId);
+
+      const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+      const endpoints = [
+        `https://noembed.com/embed?url=${encodeURIComponent(watchUrl)}`,
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+      ];
+
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(ep);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data && data.title) {
+            const cleanTitle = String(data.title).trim();
+            ytTitleCache.set(videoId, cleanTitle);
+            return cleanTitle;
+          }
+        } catch (e) { /* try next endpoint */ }
+      }
+      return null;
     }
 
     function formatTime(sec) {
@@ -1140,13 +1167,28 @@
         d.audioEl.pause();
       }
       d.mode = 'YT';
+      d.currentVideoId = videoId;
       d.playing = false;
       d.loop.active = false;
       d.hotCues = [null, null, null, null];
       d.cuePoint = 0;
       if (customBpm) d.bpm = customBpm;
-      d.title = customTitle || `YouTube Track (${videoId})`;
+      const isPlaceholderTitle = !customTitle || customTitle.startsWith('YouTube Track (');
+      d.title = !isPlaceholderTitle ? customTitle : `Loading title (${videoId})…`;
       document.getElementById(`title${id}`).textContent = d.title;
+
+      // Auto-resolve real YouTube video title if missing or placeholder
+      if (isPlaceholderTitle) {
+        fetchYouTubeTitle(videoId).then(realTitle => {
+          if (realTitle && d.currentVideoId === videoId) {
+            d.title = realTitle;
+            document.getElementById(`title${id}`).textContent = realTitle;
+          } else if (d.currentVideoId === videoId && d.title.startsWith('Loading title (')) {
+            d.title = `YouTube Track (${videoId})`;
+            document.getElementById(`title${id}`).textContent = d.title;
+          }
+        });
+      }
       document.getElementById(`bpm${id}`).textContent = d.bpm.toFixed(1);
       const badge = document.getElementById(`badge${id}`);
       badge.textContent = 'YT EMBED';
@@ -1551,7 +1593,7 @@
       applyAllMix();
     });
 
-    // Auto-Mix Transition (also auto-loads next queued track to idle deck)
+    // Auto-Mix Transition (marks next unplayed queued track as played instead of deleting it)
     document.getElementById('autoMixBtn').addEventListener('click', () => {
       cancelAnimationFrame(mixer.autoMixRaf);
       const durSec = parseFloat(document.getElementById('autoMixDur').value);
@@ -1559,11 +1601,12 @@
       const targetX = startX < 0.5 ? 1 : 0;
       const targetDeckId = targetX === 1 ? 'B' : 'A';
 
-      // Auto-load next track from Up Next Queue into the target idle deck if empty/paused
-      if (upNextQueue.length > 0 && !decks[targetDeckId].playing) {
-        const nextTrack = upNextQueue.shift();
+      // Auto-load next unplayed track from Queue into the target idle deck if empty/paused
+      const nextUnplayed = upNextQueue.find(item => !item.played);
+      if (nextUnplayed && !decks[targetDeckId].playing) {
+        nextUnplayed.played = true;
         renderQueue();
-        loadYouTubeToDeck(targetDeckId, nextTrack.id, nextTrack.title, nextTrack.bpm);
+        loadYouTubeToDeck(targetDeckId, nextUnplayed.id, nextUnplayed.title, nextUnplayed.bpm);
       }
 
       const startTime = performance.now();
@@ -1707,13 +1750,29 @@
     }
 
     function addToQueue(item) {
-      upNextQueue.push({ ...item });
+      const entry = { ...item, played: false };
+      upNextQueue.push(entry);
       renderQueue();
-      showToast(`Queued: ${item.title.slice(0, 32)}...`);
+      showToast(`Queued: ${entry.title.slice(0, 32)}...`);
+
+      // Automatically resolve real YouTube title if a placeholder was queued
+      if ((!entry.title || entry.title.startsWith('YouTube Track (')) && entry.source !== 'SPOTIFY') {
+        fetchYouTubeTitle(entry.id).then(realTitle => {
+          if (realTitle) {
+            entry.title = realTitle;
+            renderQueue();
+          }
+        });
+      }
     }
 
     function renderQueue() {
-      document.getElementById('queueCount').textContent = upNextQueue.length;
+      const playedCount = upNextQueue.filter(it => it.played).length;
+      const countLabel = playedCount > 0
+        ? `${upNextQueue.length} • ${playedCount} Played`
+        : `${upNextQueue.length}`;
+      document.getElementById('queueCount').textContent = countLabel;
+
       const listEl = document.getElementById('queueList');
       if (upNextQueue.length === 0) {
         listEl.innerHTML = `<div class="text-center text-[11px] font-mono text-slate-500 py-8">Queue is empty. Click <strong class="text-purple-300">+ Queue</strong> on any track to line it up.</div>`;
@@ -1721,18 +1780,22 @@
       }
       listEl.innerHTML = '';
       upNextQueue.forEach((item, idx) => {
+        const isPlayed = Boolean(item.played);
         const row = document.createElement('div');
-        row.className = 'flex items-center justify-between gap-2 px-2 py-1.5 hover:bg-[#161b29] rounded transition';
+        row.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded transition ${isPlayed ? 'bg-[#0e131b]/60 opacity-75 hover:opacity-100' : 'hover:bg-[#161b29]'}`;
         row.innerHTML = `
           <div class="flex items-center gap-2 min-w-0 flex-1">
-            <span class="text-[10px] font-mono text-purple-400 font-bold w-4">${idx + 1}.</span>
-            <span class="text-[11px] text-slate-200 truncate" title="${item.title}">${item.title}</span>
+            <span class="text-[10px] font-mono ${isPlayed ? 'text-emerald-400' : 'text-purple-400'} font-bold w-4 text-center">
+              ${isPlayed ? '<i class="fa-solid fa-check"></i>' : `${idx + 1}.`}
+            </span>
+            <span class="text-[11px] ${isPlayed ? 'text-slate-400' : 'text-slate-200'} truncate" title="${item.title}">${item.title}</span>
+            ${isPlayed ? '<span class="shrink-0 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">PLAYED</span>' : ''}
           </div>
           <div class="flex items-center gap-1 shrink-0">
             <button data-qidx="${idx}" data-dir="-1" class="q-move px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]" title="Move Up">↑</button>
             <button data-qidx="${idx}" data-dir="1" class="q-move px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]" title="Move Down">↓</button>
-            <button data-qidx="${idx}" data-deck="A" class="q-load px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 text-[9px] font-bold">A</button>
-            <button data-qidx="${idx}" data-deck="B" class="q-load px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[9px] font-bold">B</button>
+            <button data-qidx="${idx}" data-deck="A" class="q-load px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 text-[9px] font-bold" title="Load to Deck A">A</button>
+            <button data-qidx="${idx}" data-deck="B" class="q-load px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[9px] font-bold" title="Load to Deck B">B</button>
             <button data-qidx="${idx}" class="q-remove px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/35 text-red-300 text-[10px]" title="Remove">×</button>
           </div>
         `;
@@ -1751,7 +1814,10 @@
       listEl.querySelectorAll('.q-load').forEach(btn => {
         btn.addEventListener('click', () => {
           const i = parseInt(btn.dataset.qidx, 10);
-          const [item] = upNextQueue.splice(i, 1);
+          const item = upNextQueue[i];
+          if (!item) return;
+          // Keep track in queue and mark as played
+          item.played = true;
           renderQueue();
           loadYouTubeToDeck(btn.dataset.deck, item.id, item.title, item.bpm || 124);
         });
@@ -1776,8 +1842,17 @@
 
       const directId = parseYouTubeId(q);
       if (directId) {
-        renderCrate([{ id: directId, title: `YouTube Track (${directId})`, source: 'YT', bpm: 124 }]);
-        setSearchStatus(`<i class="fa-solid fa-link text-emerald-400 mr-1.5"></i>Detected Video ID: <strong>${directId}</strong> — click Load A, Load B, or + Queue`);
+        const entry = { id: directId, title: `YouTube Track (${directId})`, source: 'YT', bpm: 124 };
+        renderCrate([entry]);
+        setSearchStatus(`<i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-1.5"></i>Detected Video ID: <strong>${directId}</strong> — fetching title...`);
+        const realTitle = await fetchYouTubeTitle(directId);
+        if (realTitle) {
+          entry.title = realTitle;
+          renderCrate([entry]);
+          setSearchStatus(`<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i>Found: <strong>${realTitle}</strong> — click Load A, Load B, or + Queue`);
+        } else {
+          setSearchStatus(`<i class="fa-solid fa-link text-emerald-400 mr-1.5"></i>Detected Video ID: <strong>${directId}</strong> — click Load A, Load B, or + Queue`);
+        }
         return;
       }
 
