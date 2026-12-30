@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>NEXUS DJ — Virtual DJ Console</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome for crisp DJ icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            console: '#0b0d12',
+            surface: '#12161f',
+            panel: '#171c28',
+            borderDark: '#262d3d',
+            deckA: '#00e5ff',
+            deckB: '#ff9100',
+            master: '#00e676',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-console: #0b0d12;
+      --bg-panel: #141923;
+      --accent-a: #00e5ff;
+      --accent-b: #ff9100;
+      --accent-m: #00e676;
+    }
+
+    body {
+      background-color: var(--bg-console);
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(0, 229, 255, 0.06), transparent 35%),
+        radial-gradient(circle at 85% 0%, rgba(255, 145, 0, 0.06), transparent 35%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.008) 0px, rgba(255,255,255,0.008) 1px, transparent 1px, transparent 4px);
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow-x: hidden;
+    }
+
+    /* Brushed metallic panel */
+    .deck-card {
+      background: linear-gradient(180deg, #161b26 0%, #10141d 100%);
+      border: 1px solid #232a3a;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .mixer-card {
+      background: linear-gradient(180deg, #131722 0%, #0e1119 100%);
+      border: 1px solid #232a3a;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Tactile Rotary Knob */
+    .knob-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .knob {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #2d3548 0%, #161a24 65%, #0c0f15 100%);
+      border: 2px solid #2a3245;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.12);
+      position: relative;
+      cursor: ns-resize;
+      touch-action: none;
+    }
+    .knob::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      width: 3px;
+      height: 11px;
+      transform: translateX(-50%);
+      background-color: var(--knob-color, #e2e8f0);
+      border-radius: 2px;
+      box-shadow: 0 0 6px var(--knob-color, #e2e8f0);
+    }
+    .knob-ring {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Jog Wheel / Vinyl Platter */
+    .jog-wheel {
+      width: 170px;
+      height: 170px;
+      border-radius: 9999px;
+      background:
+        radial-gradient(circle at center, #0e1218 0%, #0e1218 28%, transparent 28.5%),
+        repeating-radial-gradient(circle at center, #11151d 0px, #11151d 2px, #191f2b 3px, #11151d 4px);
+      border: 4px solid #252c3d;
+      box-shadow: 0 0 24px rgba(0,0,0,0.75), inset 0 0 18px rgba(0,0,0,0.9);
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+      transition: box-shadow 0.2s ease;
+    }
+    .jog-wheel:active {
+      cursor: grabbing;
+    }
+    .jog-wheel.deck-a.playing {
+      border-color: rgba(0, 229, 255, 0.65);
+      box-shadow: 0 0 26px rgba(0, 229, 255, 0.22), inset 0 0 16px rgba(0,0,0,0.9);
+    }
+    .jog-wheel.deck-b.playing {
+      border-color: rgba(255, 145, 0, 0.65);
+      box-shadow: 0 0 26px rgba(255, 145, 0, 0.22), inset 0 0 16px rgba(0,0,0,0.9);
+    }
+    .jog-marker {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      width: 4px;
+      height: 22px;
+      border-radius: 2px;
+      transform: translateX(-50%);
+    }
+    .jog-center {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 68px;
+      height: 68px;
+      border-radius: 9999px;
+      background: #0d1017;
+      border: 2px solid #2b3347;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* Vertical Fader */
+    input[type="range"].fader-v {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 110px;
+      height: 28px;
+      background: transparent;
+      transform: rotate(-90deg);
+      transform-origin: center;
+      cursor: pointer;
+    }
+    input[type="range"].fader-v::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 3px;
+      background: #090b10;
+      border: 1px solid #283042;
+    }
+    input[type="range"].fader-v::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 26px;
+      margin-top: -11px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, #4b5563 0%, #1f2937 50%, #374151 100%);
+      border: 1px solid #9ca3af;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    }
+
+    /* Horizontal Crossfader */
+    input[type="range"].crossfader {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 36px;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].crossfader::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, rgba(0,229,255,0.35), #0a0d12 50%, rgba(255,145,0,0.35));
+      border: 1px solid #2b3347;
+    }
+    input[type="range"].crossfader::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 32px;
+      margin-top: -13px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #64748b 0%, #1e293b 50%, #475569 100%);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 0 12px rgba(0,0,0,0.85);
+    }
+
+    /* Pitch Slider */
+    input[type="range"].pitch-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 18px;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].pitch-slider::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 3px;
+      background: #0a0d13;
+      border: 1px solid #272f42;
+    }
+    input[type="range"].pitch-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 18px;
+      margin-top: -7px;
+      border-radius: 3px;
+      background: #cbd5e1;
+      border: 1px solid #0f172a;
+    }
+
+    /* LED VU Meter */
+    .vu-bar {
+      width: 8px;
+      height: 112px;
+      background: #080a0f;
+      border: 1px solid #1e2533;
+      border-radius: 3px;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 2px;
+      padding: 2px;
+    }
+    .vu-seg {
+      flex: 1;
+      border-radius: 1px;
+      background: #171d29;
+      transition: background-color 0.05s linear;
+    }
+    .vu-seg.on-green { background: #00e676; box-shadow: 0 0 4px #00e676; }
+    .vu-seg.on-amber { background: #ffab00; box-shadow: 0 0 4px #ffab00; }
+    .vu-seg.on-red { background: #ff1744; box-shadow: 0 0 5px #ff1744; }
+
+    /* Dropzone highlight */
+    .drop-active {
+      border-color: #00e5ff !important;
+      box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.35), 0 0 24px rgba(0, 229, 255, 0.2) !important;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0d12; }
+    ::-webkit-scrollbar-thumb { background: #262e40; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #36415a; }
+
+    /* Subtle pulse for active cues */
+    .btn-pad {
+      transition: transform 0.08s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+    }
+    .btn-pad:active { transform: scale(0.95); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans text-slate-200">
+
+  <!-- TOP HEADER BAR -->
+  <header class="sticky top-0 z-40 bg-[#0d1017]/95 backdrop-blur-md border-b border-borderDark px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <!-- Logo -->
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-400 via-blue-600 to-amber-500 p-[2px] shadow-lg">
+        <div class="w-full h-full rounded-[6px] bg-[#0d1017] flex items-center justify-center">
+          <i class="fa-solid fa-compact-disc text-cyan-400 text-lg animate-spin" style="animation-duration: 6s;"></i>
+        </div>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-black tracking-widest leading-none bg-gradient-to-r from-cyan-400 via-slate-100 to-amber-400 bg-clip-text text-transparent">
+          NEXUS DJ
+        </h1>
+        <p class="text-[10px] font-mono text-slate-400 tracking-wider uppercase mt-0.5">Hybrid Club Console • v2.0</p>
+      </div>
+    </div>
+
+    <!-- Center Master Controls & Notice -->
+    <div class="flex items-center gap-4 flex-wrap">
+      <!-- Master Volume & Meter -->
+      <div class="flex items-center gap-2.5 bg-[#131824] border border-borderDark rounded-lg px-3 py-1.5">
+        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase">Master</span>
+        <input id="masterVolume" type="range" min="0" max="1" step="0.01" value="0.85" class="w-20 sm:w-28 accent-emerald-400 cursor-pointer" title="Master Output Volume" />
+        <span id="masterVolText" class="text-[11px] font-mono text-emerald-400 w-8 text-right">85%</span>
+        <!-- Mini Master VU -->
+        <div class="flex items-end gap-[2px] h-4 w-6" id="masterVu">
+          <div class="w-1 bg-slate-800 rounded-sm h-full" id="mvu1"></div>
+          <div class="w-1 bg-slate-800 rounded-sm h-full" id="mvu2"></div>
+          <div class="w-1 bg-slate-800 rounded-sm h-full" id="mvu3"></div>
+          <div class="w-1 bg-slate-800 rounded-sm h-full" id="mvu4"></div>
+        </div>
+      </div>
+
+      <!-- Subtle Mode Info Button -->
+      <button id="infoBtn" class="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-[#161c2a] hover:bg-[#1e2638] border border-borderDark text-slate-300 flex items-center gap-1.5 transition" title="Hybrid Audio Engine Info">
+        <i class="fa-solid fa-circle-info text-cyan-400"></i>
+        <span class="hidden sm:inline">YT vs Local Engine</span>
+      </button>
+
+      <!-- Drawer Toggle -->
+      <button id="toggleCrateBtn" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600/30 to-amber-600/30 hover:from-cyan-600/50 hover:to-amber-600/50 border border-cyan-500/40 text-white flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-layer-group text-amber-400"></i>
+        <span>Track Crate</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- INLINE TOAST / INFO BANNER (Hidden by default) -->
+  <div id="infoBanner" class="hidden bg-[#121826] border-b border-cyan-500/30 px-4 py-2.5 text-xs text-slate-300 flex items-center justify-between gap-4">
+    <div class="flex items-start gap-2.5">
+      <i class="fa-solid fa-wave-square text-cyan-400 mt-0.5"></i>
+      <p>
+        <strong class="text-white">Hybrid Audio Engine:</strong>
+        <span class="text-cyan-300 font-semibold">Local Audio (MP3/WAV/OGG)</span> runs natively through the Web Audio API with full 3-band EQ, LPF/HPF Color Filter, Echo FX, and real-time waveform analysis.
+        <span class="text-amber-300 font-semibold">YouTube / YT Music</span> streams run via the official YouTube IFrame API (CORS prevents direct EQ filtering on YouTube streams, so EQ/Filter controls emulate subtly while Volume, Crossfader, Seek, & Tempo work seamlessly).
+      </p>
+    </div>
+    <button id="closeInfoBtn" class="text-slate-400 hover:text-white px-2 py-1"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+
+  <!-- MAIN CONSOLE WORKSPACE -->
+  <main class="flex-1 p-2 sm:p-4 max-w-[1600px] w-full mx-auto flex flex-col gap-3">
+    <!-- 3-Column DJ Rig: Deck A | Center Mixer | Deck B -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+
+      <!-- ==================== DECK A (CYAN) ==================== -->
+      <section id="deckACard" class="xl:col-span-4 deck-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 relative overflow-hidden">
+        <!-- Top Accent Bar -->
+        <div class="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-cyan-400 via-cyan-300 to-transparent"></div>
+
+        <!-- Deck Header -->
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-black px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 tracking-wider">DECK A</span>
+              <span id="badgeA" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">EMPTY</span>
+            </div>
+            <h2 id="titleA" class="text-sm font-bold text-white truncate mt-1">Drop MP3/WAV or Load YouTube</h2>
+          </div>
+          <!-- BPM & Time -->
+          <div class="text-right font-mono shrink-0">
+            <div class="text-xs font-bold text-cyan-400"><span id="bpmA">124.0</span> <span class="text-[10px] text-slate-400">BPM</span></div>
+            <div class="text-[11px] text-slate-300"><span id="timeElapsedA">00:00</span> <span class="text-slate-500">/</span> <span id="timeRemainA">-00:00</span></div>
+          </div>
+        </div>
+
+        <!-- Waveform / Progress Canvas -->
+        <div class="relative rounded-lg bg-[#090c12] border border-borderDark overflow-hidden h-16 cursor-pointer group" id="waveWrapA" title="Click or drag to seek">
+          <canvas id="waveA" class="w-full h-full block"></canvas>
+          <div id="waveHintA" class="absolute inset-0 flex items-center justify-center text-[10px] font-mono text-slate-500 pointer-events-none">
+            WAVEFORM / SEEK BAR
+          </div>
+        </div>
+
+        <!-- Middle Area: Jog Wheel + YT Mini Player + Pitch -->
+        <div class="flex items-center justify-between gap-3 my-1">
+          <!-- Jog Wheel -->
+          <div class="flex flex-col items-center">
+            <div id="jogA" class="jog-wheel deck-a">
+              <div class="jog-marker bg-cyan-400 shadow-[0_0_8px_#00e5ff]"></div>
+              <div class="jog-center">
+                <span class="text-[10px] font-mono text-cyan-400 font-bold">DECK A</span>
+                <span id="jogSpeedA" class="text-[10px] font-mono text-slate-400">1.00x</span>
+              </div>
+            </div>
+            <span class="text-[9px] font-mono text-slate-500 mt-1">DRAG TO SCRATCH / NUDGE</span>
+          </div>
+
+          <!-- Right side of Jog: YT Embed Preview + Pitch Control -->
+          <div class="flex-1 flex flex-col gap-2 min-w-0">
+            <!-- YouTube Player Container A -->
+            <div id="ytContainerA" class="w-full aspect-video rounded-lg bg-[#090c12] border border-borderDark overflow-hidden relative flex items-center justify-center">
+              <div id="ytPlayerA" class="w-full h-full"></div>
+              <div id="ytPlaceholderA" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 text-[10px] font-mono gap-1 pointer-events-none">
+                <i class="fa-brands fa-youtube text-xl text-slate-700"></i>
+                <span>YT / LOCAL PREVIEW</span>
+              </div>
+            </div>
+
+            <!-- Pitch / Tempo Slider -->
+            <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2">
+              <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                <span class="text-slate-400">TEMPO / PITCH</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="pitchValA" class="text-cyan-300 font-bold">0.0%</span>
+                  <button id="pitchResetA" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[9px]">RST</button>
+                </div>
+              </div>
+              <input id="pitchA" type="range" min="0.5" max="1.5" step="0.01" value="1" class="pitch-slider" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Hot Cues & Loop Row -->
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Hot Cues 1-4 -->
+          <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2">
+            <div class="text-[9px] font-mono text-slate-500 uppercase mb-1.5">Hot Cues (Click: Set/Jump)</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="A" data-cue="0">1</button>
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="A" data-cue="1">2</button>
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="A" data-cue="2">3</button>
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="A" data-cue="3">4</button>
+            </div>
+          </div>
+
+          <!-- Auto Loop -->
+          <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-500 uppercase mb-1.5">
+              <span>Auto Loop (Beats)</span>
+              <button id="loopExitA" class="text-cyan-400 hover:underline hidden">EXIT</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="A" data-beats="1">1</button>
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="A" data-beats="2">2</button>
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="A" data-beats="4">4</button>
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="A" data-beats="8">8</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="flex items-center gap-2 pt-1">
+          <button id="playA" class="btn-pad flex-1 py-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-300 font-bold text-xs tracking-wider flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(0,229,255,0.12)]">
+            <i class="fa-solid fa-play"></i> PLAY / PAUSE
+          </button>
+          <button id="cueA" class="btn-pad px-4 py-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-300 font-bold text-xs tracking-wider">
+            CUE
+          </button>
+          <button id="syncA" class="btn-pad px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs tracking-wider">
+            SYNC
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== CENTRAL MIXER ==================== -->
+      <section class="xl:col-span-4 mixer-card rounded-xl p-3 sm:p-4 flex flex-col justify-between gap-3">
+        <!-- Mixer Header -->
+        <div class="flex items-center justify-between border-b border-borderDark pb-2">
+          <span class="text-xs font-mono font-bold text-slate-300 tracking-widest uppercase">
+            <i class="fa-solid fa-sliders text-emerald-400 mr-1.5"></i> 2-CH Club Mixer
+          </span>
+          <span id="mixerModeBadge" class="text-[9px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            EQ READY
+          </span>
+        </div>
+
+        <!-- Dual Channel Strips (A & B) -->
+        <div class="grid grid-cols-2 gap-3">
+          <!-- Channel A Strip -->
+          <div class="bg-[#0e121b] border border-cyan-500/20 rounded-lg p-2.5 flex flex-col items-center gap-2.5">
+            <div class="text-[10px] font-mono font-bold text-cyan-400 tracking-wider">CH A</div>
+            <!-- Knobs: Trim, High, Mid, Low, Filter -->
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <div class="knob-wrap">
+                <div class="knob" data-deck="A" data-param="gain" data-min="0" data-max="2" data-default="1" data-value="1" style="--knob-color:#e2e8f0"></div>
+                <span class="text-[9px] font-mono text-slate-400">TRIM</span>
+              </div>
+              <div class="knob-wrap">
+                <div class="knob" data-deck="A" data-param="high" data-min="-12" data-max="12" data-default="0" data-value="0" style="--knob-color:#00e5ff"></div>
+                <span class="text-[9px] font-mono text-slate-400">HIGH</span>
+              </div>
+              <div class="knob-wrap">
+                <div class="knob" data-deck="A" data-param="mid" data-min="-12" data-max="12" data-default="0" data-value="0" style="--knob-color:#00e5ff"></div>
+                <span class="text-[9px] font-mono text-slate-400">MID</span>
+              </div>
+              <div class="knob-wrap">
+                <div class="knob" data-deck="A" data-param="low" data-min="-12" data-max="12" data-default="0" data-value="0" style="--knob-color:#00e5ff"></div>
+                <span class="text-[9px] font-mono text-slate-400">LOW</span>
+              </div>
+            </div>
+            <!-- Filter Knob -->
+            <div class="knob-wrap">
+              <div class="knob" data-deck="A" data-param="filter" data-min="-1" data-max="1" data-default="0" data-value="0" style="--knob-color:#38bdf8"></div>
+              <span class="text-[9px] font-mono text-cyan-300">LPF / HPF</span>
+            </div>
+            <!-- PFL Cue Toggle -->
+            <button id="pflA" class="btn-pad w-full py-1 rounded bg-slate-800 border border-slate-700 text-[9px] font-mono font-bold text-slate-400 hover:text-white">
+              <i class="fa-solid fa-headphones mr-1"></i> CUE
+            </button>
+            <!-- Fader + VU -->
+            <div class="flex items-center justify-center gap-3 h-28 w-full">
+              <div class="w-7 flex items-center justify-center">
+                <input id="faderA" type="range" min="0" max="1" step="0.01" value="0.9" class="fader-v" />
+              </div>
+              <div class="vu-bar" id="vuA"></div>
+            </div>
+          </div>
+
+          <!-- Channel B Strip -->
+          <div class="bg-[#0e121b] border border-amber-500/20 rounded-lg p-2.5 flex flex-col items-center gap-2.5">
+            <div class="text-[10px] font-mono font-bold text-amber-400 tracking-wider">CH B</div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <div class="knob-wrap">
+                <div class="knob" data-deck="B" data-param="gain" data-min="0" data-max="2" data-default="1" data-value="1" style="--knob-color:#e2e8f0"></div>
+                <span class="text-[9px] font-mono text-slate-400">TRIM</span>
+              </div>
+              <div class="knob-wrap">
+                <div class="knob" data-deck="B" data-param="high" data-min="-12" data-max="12" data-default="0" data-value="0" style="--knob-color:#ff9100"></div>
+                <span class="text-[9px] font-mono text-slate-400">HIGH</span>
+              </div>
+              <div class="knob-wrap">
+                <div class="knob" data-deck="B" data-param="mid" data-min="-12" data-max="12" data-default="0" data-value="0" style="--knob-color:#ff9100"></div>
+                <span class="text-[9px] font-mono text-slate-400">MID</span>
+              </div>
+              <div class="knob-wrap">
+                <div class="knob" data-deck="B" data-param="low" data-min="-12" data-max="12" data-default="0" data-value="0" style="--knob-color:#ff9100"></div>
+                <span class="text-[9px] font-mono text-slate-400">LOW</span>
+              </div>
+            </div>
+            <!-- Filter Knob -->
+            <div class="knob-wrap">
+              <div class="knob" data-deck="B" data-param="filter" data-min="-1" data-max="1" data-default="0" data-value="0" style="--knob-color:#fbbf24"></div>
+              <span class="text-[9px] font-mono text-amber-300">LPF / HPF</span>
+            </div>
+            <!-- PFL Cue Toggle -->
+            <button id="pflB" class="btn-pad w-full py-1 rounded bg-slate-800 border border-slate-700 text-[9px] font-mono font-bold text-slate-400 hover:text-white">
+              <i class="fa-solid fa-headphones mr-1"></i> CUE
+            </button>
+            <!-- Fader + VU -->
+            <div class="flex items-center justify-center gap-3 h-28 w-full">
+              <div class="vu-bar" id="vuB"></div>
+              <div class="w-7 flex items-center justify-center">
+                <input id="faderB" type="range" min="0" max="1" step="0.01" value="0.9" class="fader-v" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FX Unit (Synthesized via Web Audio API) -->
+        <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2.5">
+          <div class="flex items-center justify-between text-[9px] font-mono text-slate-400 uppercase mb-1.5">
+            <span><i class="fa-solid fa-wand-magic-sparkles text-purple-400 mr-1"></i> Performance FX Unit</span>
+            <span class="text-slate-500">Synth Ready</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button id="fxEcho" class="btn-pad py-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono font-bold text-slate-300">ECHO</button>
+            <button id="fxLpf" class="btn-pad py-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono font-bold text-slate-300">LPF</button>
+            <button id="fxHorn" class="btn-pad py-2 rounded bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/40 text-[10px] font-mono font-bold text-purple-300">HORN</button>
+            <button id="fxRiser" class="btn-pad py-2 rounded bg-pink-600/20 hover:bg-pink-600/35 border border-pink-500/40 text-[10px] font-mono font-bold text-pink-300">RISER</button>
+          </div>
+        </div>
+
+        <!-- Crossfader Section -->
+        <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-[10px] font-mono">
+            <span class="text-cyan-400 font-bold">A</span>
+            <div class="flex items-center gap-1.5">
+              <button id="xfCurveBtn" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[9px] text-slate-300 hover:text-white">CURVE: BLEND</button>
+              <select id="autoMixDur" class="bg-slate-900 border border-slate-700 rounded text-[9px] text-slate-300 px-1 py-0.5 outline-none">
+                <option value="4">4s</option>
+                <option value="8" selected>8s</option>
+              </select>
+              <button id="autoMixBtn" class="px-2 py-0.5 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-[9px] font-bold text-emerald-300">
+                AUTO-MIX
+              </button>
+            </div>
+            <span class="text-amber-400 font-bold">B</span>
+          </div>
+          <input id="crossfader" type="range" min="0" max="1" step="0.005" value="0.5" class="crossfader" />
+        </div>
+      </section>
+
+      <!-- ==================== DECK B (AMBER) ==================== -->
+      <section id="deckBCard" class="xl:col-span-4 deck-card rounded-xl p-3 sm:p-4 flex flex-col gap-3 relative overflow-hidden">
+        <!-- Top Accent Bar -->
+        <div class="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-l from-amber-400 via-amber-300 to-transparent"></div>
+
+        <!-- Deck Header -->
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-black px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 tracking-wider">DECK B</span>
+              <span id="badgeB" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">EMPTY</span>
+            </div>
+            <h2 id="titleB" class="text-sm font-bold text-white truncate mt-1">Drop MP3/WAV or Load YouTube</h2>
+          </div>
+          <!-- BPM & Time -->
+          <div class="text-right font-mono shrink-0">
+            <div class="text-xs font-bold text-amber-400"><span id="bpmB">126.0</span> <span class="text-[10px] text-slate-400">BPM</span></div>
+            <div class="text-[11px] text-slate-300"><span id="timeElapsedB">00:00</span> <span class="text-slate-500">/</span> <span id="timeRemainB">-00:00</span></div>
+          </div>
+        </div>
+
+        <!-- Waveform / Progress Canvas -->
+        <div class="relative rounded-lg bg-[#090c12] border border-borderDark overflow-hidden h-16 cursor-pointer group" id="waveWrapB" title="Click or drag to seek">
+          <canvas id="waveB" class="w-full h-full block"></canvas>
+          <div id="waveHintB" class="absolute inset-0 flex items-center justify-center text-[10px] font-mono text-slate-500 pointer-events-none">
+            WAVEFORM / SEEK BAR
+          </div>
+        </div>
+
+        <!-- Middle Area: Pitch + YT Mini Player + Jog Wheel -->
+        <div class="flex items-center justify-between gap-3 my-1">
+          <!-- Left side of Jog: YT Embed Preview + Pitch Control -->
+          <div class="flex-1 flex flex-col gap-2 min-w-0">
+            <!-- YouTube Player Container B -->
+            <div id="ytContainerB" class="w-full aspect-video rounded-lg bg-[#090c12] border border-borderDark overflow-hidden relative flex items-center justify-center">
+              <div id="ytPlayerB" class="w-full h-full"></div>
+              <div id="ytPlaceholderB" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 text-[10px] font-mono gap-1 pointer-events-none">
+                <i class="fa-brands fa-youtube text-xl text-slate-700"></i>
+                <span>YT / LOCAL PREVIEW</span>
+              </div>
+            </div>
+
+            <!-- Pitch / Tempo Slider -->
+            <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2">
+              <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                <span class="text-slate-400">TEMPO / PITCH</span>
+                <div class="flex items-center gap-1.5">
+                  <span id="pitchValB" class="text-amber-300 font-bold">0.0%</span>
+                  <button id="pitchResetB" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[9px]">RST</button>
+                </div>
+              </div>
+              <input id="pitchB" type="range" min="0.5" max="1.5" step="0.01" value="1" class="pitch-slider" />
+            </div>
+          </div>
+
+          <!-- Jog Wheel -->
+          <div class="flex flex-col items-center">
+            <div id="jogB" class="jog-wheel deck-b">
+              <div class="jog-marker bg-amber-400 shadow-[0_0_8px_#ff9100]"></div>
+              <div class="jog-center">
+                <span class="text-[10px] font-mono text-amber-400 font-bold">DECK B</span>
+                <span id="jogSpeedB" class="text-[10px] font-mono text-slate-400">1.00x</span>
+              </div>
+            </div>
+            <span class="text-[9px] font-mono text-slate-500 mt-1">DRAG TO SCRATCH / NUDGE</span>
+          </div>
+        </div>
+
+        <!-- Hot Cues & Loop Row -->
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Hot Cues 1-4 -->
+          <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2">
+            <div class="text-[9px] font-mono text-slate-500 uppercase mb-1.5">Hot Cues (Click: Set/Jump)</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="B" data-cue="0">1</button>
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="B" data-cue="1">2</button>
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="B" data-cue="2">3</button>
+              <button class="btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white" data-deck="B" data-cue="3">4</button>
+            </div>
+          </div>
+
+          <!-- Auto Loop -->
+          <div class="bg-[#0e121b] border border-borderDark rounded-lg p-2">
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-500 uppercase mb-1.5">
+              <span>Auto Loop (Beats)</span>
+              <button id="loopExitB" class="text-amber-400 hover:underline hidden">EXIT</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="B" data-beats="1">1</button>
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="B" data-beats="2">2</button>
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="B" data-beats="4">4</button>
+              <button class="btn-pad loop-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-300" data-deck="B" data-beats="8">8</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="flex items-center gap-2 pt-1">
+          <button id="playB" class="btn-pad flex-1 py-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-300 font-bold text-xs tracking-wider flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(255,145,0,0.12)]">
+            <i class="fa-solid fa-play"></i> PLAY / PAUSE
+          </button>
+          <button id="cueB" class="btn-pad px-4 py-2.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/50 text-cyan-300 font-bold text-xs tracking-wider">
+            CUE
+          </button>
+          <button id="syncB" class="btn-pad px-3.5 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs tracking-wider">
+            SYNC
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== BOTTOM CRATE / LOADER PANEL ==================== -->
+    <section id="cratePanel" class="deck-card rounded-xl p-3 sm:p-4 flex flex-col gap-3">
+      <!-- YouTube Search & URL Loader Bar -->
+      <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+        <div class="flex-1 flex items-center gap-2 bg-[#0a0d13] border border-borderDark rounded-lg px-3 py-1.5 focus-within:border-cyan-500/60 transition">
+          <i class="fa-brands fa-youtube text-red-500 text-base"></i>
+          <input id="ytInput" type="text" placeholder="Search YouTube / artist / remix OR paste YouTube / YT Music URL..." class="w-full bg-transparent text-xs text-white placeholder-slate-500 outline-none font-mono" />
+          <button id="ytSearchBtn" class="btn-pad px-3 py-1 rounded bg-red-600/80 hover:bg-red-500 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-magnifying-glass"></i> Search
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="loadYtA" class="btn-pad px-3 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-500/50 text-cyan-300 text-xs font-bold">Load A</button>
+          <button id="loadYtB" class="btn-pad px-3 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/50 text-amber-300 text-xs font-bold">Load B</button>
+          <button id="addQueueFromInputBtn" class="btn-pad px-3 py-2 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/50 text-purple-200 text-xs font-bold">+ Queue</button>
+          <button id="toggleSettingsBtn" class="btn-pad px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs font-bold" title="YouTube API Key Settings">
+            <i class="fa-solid fa-gear"></i>
+          </button>
+          <!-- Local File Picker -->
+          <label class="btn-pad px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold cursor-pointer flex items-center gap-1.5">
+            <i class="fa-solid fa-folder-open"></i>
+            <span>Local A</span>
+            <input id="fileInputA" type="file" accept="audio/*" class="hidden" />
+          </label>
+          <label class="btn-pad px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold cursor-pointer flex items-center gap-1.5">
+            <i class="fa-solid fa-folder-open"></i>
+            <span>Local B</span>
+            <input id="fileInputB" type="file" accept="audio/*" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Collapsible Settings Drawer (Optional YouTube Data API v3 Key) -->
+      <div id="apiSettingsDrawer" class="hidden bg-[#0e121b] border border-borderDark rounded-lg p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div class="flex-1 text-[11px] text-slate-300">
+          <strong class="text-cyan-300"><i class="fa-solid fa-key mr-1"></i> Optional YouTube Data API v3 Key:</strong>
+          <span class="text-slate-400">Saved locally in your browser for instant official YouTube search results inside the console.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="ytApiKeyInput" type="password" placeholder="AIzaSy..." class="bg-[#090c12] border border-borderDark rounded px-2.5 py-1.5 text-xs font-mono text-white w-48 outline-none focus:border-cyan-500" />
+          <button id="saveApiKeyBtn" class="btn-pad px-3 py-1.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/50 text-emerald-300 text-xs font-bold">Save</button>
+          <button id="clearApiKeyBtn" class="btn-pad px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-400 text-xs">Clear</button>
+        </div>
+      </div>
+
+      <!-- Search Status Bar -->
+      <div id="searchStatusBar" class="flex items-center justify-between text-[11px] font-mono text-slate-400 px-1">
+        <span id="searchStatusText"><i class="fa-solid fa-compact-disc text-cyan-400 mr-1.5"></i>Showing Curated Starter Crate (search anything above)</span>
+        <a id="openYtSearchFallback" href="https://www.youtube.com/results?search_query=dj+remix" target="_blank" rel="noopener noreferrer" class="hidden text-red-400 hover:text-red-300 underline flex items-center gap-1">
+          <i class="fa-brands fa-youtube"></i> Open Search on YouTube
+        </a>
+      </div>
+
+      <!-- Dual Panel: Search Results / Crate (Left) + Up Next Queue (Right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <!-- Search Results / Crate Table -->
+        <div class="lg:col-span-7 overflow-x-auto rounded-lg border border-borderDark bg-[#0b0e15] max-h-64 overflow-y-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#121620] text-slate-400 font-mono text-[10px] uppercase border-b border-borderDark sticky top-0 z-10">
+              <tr>
+                <th class="px-3 py-2">Track / Results</th>
+                <th class="px-3 py-2 w-16 hidden sm:table-cell">BPM</th>
+                <th class="px-3 py-2 w-44 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="crateBody" class="divide-y divide-borderDark/60"></tbody>
+          </table>
+        </div>
+
+        <!-- Up Next Queue ("Lineup") Panel -->
+        <div class="lg:col-span-5 rounded-lg border border-purple-500/30 bg-[#0b0e15] flex flex-col max-h-64 overflow-hidden">
+          <div class="bg-[#141726] border-b border-borderDark px-3 py-2 flex items-center justify-between">
+            <span class="text-[10px] font-mono font-bold text-purple-300 uppercase tracking-wider">
+              <i class="fa-solid fa-list-ol mr-1.5"></i> Up Next Queue (<span id="queueCount">0</span>)
+            </span>
+            <button id="clearQueueBtn" class="text-[10px] font-mono text-slate-400 hover:text-red-400">Clear</button>
+          </div>
+          <div id="queueList" class="flex-1 overflow-y-auto divide-y divide-borderDark/60 p-1">
+            <div class="text-center text-[11px] font-mono text-slate-500 py-8">
+              Queue is empty. Click <strong class="text-purple-300">+ Queue</strong> on any track to line it up.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Subtle Notification Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-lg bg-[#161c2a] border border-cyan-500/40 text-xs font-mono text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <!-- YouTube IFrame Player API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    /*************************************************************************
+     * NEXUS DJ — Hybrid Audio Engine & Console Controller
+     * Supports:
+     *   1. Local Audio (MP3/WAV/OGG) via native Web Audio API (EQ, Filter, Echo, VU)
+     *   2. YouTube / YT Music via official YouTube IFrame Player API
+     *************************************************************************/
+
+    // Toast notification helper (never uses alert)
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updatePlayBtnUI(id) {
+      const btn = document.getElementById(`play${id}`);
+      if (!btn) return;
+      const d = decks[id];
+      btn.innerHTML = d.playing
+        ? '<i class="fa-solid fa-pause"></i> PAUSE'
+        : '<i class="fa-solid fa-play"></i> PLAY / PAUSE';
+      const jog = document.getElementById(`jog${id}`);
+      if (jog) jog.classList.toggle('playing', d.playing);
+    }
+
+    function loadLocalFileToDeck(id, file) {
+      if (!file) return;
+      ensureAudioContext();
+      const d = decks[id];
+      if (d.ytPlayer && typeof d.ytPlayer.pauseVideo === 'function') {
+        try { d.ytPlayer.pauseVideo(); } catch (e) {}
+      }
+      if (d.audioEl) {
+        d.audioEl.pause();
+        if (d.audioEl.src) URL.revokeObjectURL(d.audioEl.src);
+      }
+      const url = URL.createObjectURL(file);
+      const audio = new Audio(url);
+      audio.crossOrigin = 'anonymous';
+      audio.playbackRate = d.rate;
+      const source = audioCtx.createMediaElementSource(audio);
+      const gain = audioCtx.createGain();
+      const low = audioCtx.createBiquadFilter();
+      low.type = 'lowshelf'; low.frequency.value = 320;
+      const mid = audioCtx.createBiquadFilter();
+      mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 0.8;
+      const high = audioCtx.createBiquadFilter();
+      high.type = 'highshelf'; high.frequency.value = 3200;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.value = 20000;
+      const fader = audioCtx.createGain();
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 128;
+
+      source.connect(gain);
+      gain.connect(low);
+      low.connect(mid);
+      mid.connect(high);
+      high.connect(filter);
+      filter.connect(fader);
+      fader.connect(analyser);
+      analyser.connect(masterLpf);
+
+      d.mode = 'LOCAL';
+      d.audioEl = audio;
+      d.nodes = { source, gain, low, mid, high, filter, fader, analyser };
+      d.playing = false;
+      d.loop.active = false;
+      d.hotCues = [null, null, null, null];
+      d.cuePoint = 0;
+      d.title = file.name.replace(/\.[^/.]+$/, '');
+      document.getElementById(`title${id}`).textContent = d.title;
+      const badge = document.getElementById(`badge${id}`);
+      badge.textContent = 'LOCAL';
+      badge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      document.getElementById(`waveHint${id}`).classList.add('hidden');
+      document.getElementById(`ytContainer${id}`).innerHTML = `
+        <div class="w-full h-full flex flex-col items-center justify-center text-emerald-400/80 text-[10px] font-mono gap-1 p-2 text-center">
+          <i class="fa-solid fa-music text-2xl"></i>
+          <span class="truncate max-w-full">${d.title}</span>
+        </div>
+        <div id="ytPlaceholder${id}" class="hidden"></div>
+      `;
+      audio.addEventListener('play', () => { d.playing = true; updatePlayBtnUI(id); });
+      audio.addEventListener('pause', () => { d.playing = false; updatePlayBtnUI(id); });
+      audio.addEventListener('ended', () => { d.playing = false; updatePlayBtnUI(id); });
+      audio.addEventListener('loadedmetadata', () => { d.duration = audio.duration || 0; });
+      updateHotCueUI(id);
+      updatePlayBtnUI(id);
+      applyDeckMix(id);
+      showToast(`Loaded "${d.title}" to Deck ${id}`);
+    }
+
+    // Curated Starter Crate (Embeddable royalty-free / electronic / DJ-friendly tracks)
+    const starterCrate = [
+      { id: 'jfKfPfyJRdk', title: 'Lofi Girl — Beats to Relax / Study (Live)', source: 'YT', bpm: 90 },
+      { id: '4xDzrJKXOOY', title: 'Synthwave Radio — Chill Synth / Retro Beats', source: 'YT', bpm: 108 },
+      { id: 'K4DyBUG242c', title: 'Cartoon, Jéja - On & On (NCS Release)', source: 'YT', bpm: 172 },
+      { id: '3nQNiWdeH2Q', title: 'Janji - Heroes Tonight (NCS Release)', source: 'YT', bpm: 128 },
+      { id: 'bM7SZ5SBzyY', title: 'Alan Walker - Fade (NCS Release)', source: 'YT', bpm: 90 },
+      { id: 'AOeY-nDp7hI', title: 'Alan Walker - Spectre (NCS Release)', source: 'YT', bpm: 128 },
+      { id: 'p7ZsBPK656s', title: 'DEAF KEV - Invincible (NCS Release)', source: 'YT', bpm: 110 },
+      { id: 'J2X5mJ3HDYE', title: 'Elektronomia - Sky High (NCS Release)', source: 'YT', bpm: 128 },
+    ];
+
+    // Live displayed search results & Up Next Queue
+    let currentResults = [...starterCrate];
+    let upNextQueue = [];
+
+    // Robust YouTube URL & Video ID parser
+    function parseYouTubeId(input) {
+      const trimmed = (input || '').trim();
+      if (!trimmed) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
+        if (url.hostname.includes('youtu.be')) {
+          const seg = url.pathname.split('/').filter(Boolean)[0];
+          if (seg && seg.length >= 11) return seg.slice(0, 11);
+        }
+        const v = url.searchParams.get('v');
+        if (v && v.length >= 11) return v.slice(0, 11);
+        const parts = url.pathname.split('/').filter(Boolean);
+        for (const marker of ['embed', 'shorts', 'live', 'v']) {
+          const idx = parts.indexOf(marker);
+          if (idx !== -1 && parts[idx + 1]) return parts[idx + 1].slice(0, 11);
+        }
+      } catch (e) {
+        const m = trimmed.match(/(?:v=|\/|youtu\.be\/|shorts\/|embed\/)([0-9A-Za-z_-]{11})(?:[&?/]|$)/);
+        if (m) return m[1];
+      }
+      return null;
+    }
+
+    // Spotify URL parser (track, album, playlist, episode)
+    function parseSpotifyEmbed(input) {
+      const trimmed = (input || '').trim();
+      if (!trimmed) return null;
+      const m = trimmed.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist|episode)\/([a-zA-Z0-9]+)/i);
+      if (m) {
+        return { type: m[1].toLowerCase(), id: m[2] };
+      }
+      return null;
+    }
+
+    // Shared Web Audio API context & master chain
+    let audioCtx = null;
+    let masterGain = null;
+    let masterLpf = null;
+    let delayNode = null;
+    let delayFeedback = null;
+    let delayWet = null;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = mixer.masterVol;
+
+        masterLpf = audioCtx.createBiquadFilter();
+        masterLpf.type = 'lowpass';
+        masterLpf.frequency.value = 20000;
+
+        delayNode = audioCtx.createDelay(1.0);
+        delayNode.delayTime.value = 0.375;
+        delayFeedback = audioCtx.createGain();
+        delayFeedback.gain.value = 0.4;
+        delayWet = audioCtx.createGain();
+        delayWet.gain.value = 0;
+
+        masterLpf.connect(masterGain);
+        masterLpf.connect(delayNode);
+        delayNode.connect(delayFeedback);
+        delayFeedback.connect(delayNode);
+        delayNode.connect(delayWet);
+        delayWet.connect(masterGain);
+
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    /*************************************************************************
+     * Deck State Factory
+     *************************************************************************/
+    function createDeckState(id) {
+      return {
+        id,
+        mode: 'EMPTY', // 'EMPTY' | 'LOCAL' | 'YT'
+        title: '',
+        bpm: id === 'A' ? 124 : 126,
+        playing: false,
+        rate: 1.0,
+        duration: 0,
+        currentTime: 0,
+        cuePoint: 0,
+        hotCues: [null, null, null, null],
+        loop: { active: false, start: 0, end: 0, beats: 0 },
+        pfl: false,
+        // Mixer parameters
+        gain: 1.0,
+        eq: { high: 0, mid: 0, low: 0 },
+        filter: 0, // -1 (LPF) .. 0 (Flat) .. +1 (HPF)
+        fader: 0.9,
+        // Audio / YT handles
+        audioEl: null,
+        nodes: null,
+        ytPlayer: null,
+        ytReady: false,
+        // Visuals
+        jogAngle: 0,
+        vuLevel: 0,
+      };
+    }
+
+    const decks = {
+      A: createDeckState('A'),
+      B: createDeckState('B'),
+    };
+
+    const mixer = {
+      crossfader: 0.5,
+      curve: 'BLEND', // 'BLEND' | 'CUT'
+      masterVol: 0.85,
+      fxEcho: false,
+      fxLpf: false,
+      autoMixRaf: null,
+    };
+
+    // Build VU LED segments
+    function buildVuSegments(containerId, count = 14) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const seg = document.createElement('div');
+        seg.className = 'vu-seg';
+        el.appendChild(seg);
+      }
+    }
+    buildVuSegments('vuA', 14);
+    buildVuSegments('vuB', 14);
+
+    function updateVuMeter(containerId, level) {
+      const segs = document.getElementById(containerId).children;
+      const activeCount = Math.round(Math.min(1, Math.max(0, level)) * segs.length);
+      for (let i = 0; i < segs.length; i++) {
+        segs[i].className = 'vu-seg';
+        if (i < activeCount) {
+          if (i >= segs.length - 2) segs[i].classList.add('on-red');
+          else if (i >= segs.length - 5) segs[i].classList.add('on-amber');
+          else segs[i].classList.add('on-green');
+        }
+      }
+    }
+
+    // Crossfader gain curve calculation
+    function getCrossfaderGains() {
+      const x = mixer.crossfader;
+      if (mixer.curve === 'CUT') {
+        return {
+          A: x <= 0.9 ? 1 : (1 - x) * 10,
+          B: x >= 0.1 ? 1 : x * 10,
+        };
+      }
+      // Equal-power smooth blend
+      return {
+        A: Math.cos(x * Math.PI * 0.5),
+        B: Math.sin(x * Math.PI * 0.5),
+      };
+    }
+
+    // Sync volume / gain to both Local Web Audio and YouTube IFrame API
+    function applyDeckMix(id) {
+      const d = decks[id];
+      const xf = getCrossfaderGains()[id];
+      const combined = Math.min(1, Math.max(0, d.fader * xf * d.gain));
+
+      if (d.mode === 'LOCAL' && d.nodes && audioCtx) {
+        d.nodes.gain.gain.setTargetAtTime(d.gain, audioCtx.currentTime, 0.02);
+        d.nodes.fader.gain.setTargetAtTime(d.fader * xf, audioCtx.currentTime, 0.02);
+        d.nodes.low.gain.setTargetAtTime(d.eq.low, audioCtx.currentTime, 0.02);
+        d.nodes.mid.gain.setTargetAtTime(d.eq.mid, audioCtx.currentTime, 0.02);
+        d.nodes.high.gain.setTargetAtTime(d.eq.high, audioCtx.currentTime, 0.02);
+
+        // Color filter: -1 = LPF 200Hz, 0 = flat, +1 = HPF 5000Hz
+        if (Math.abs(d.filter) < 0.04) {
+          d.nodes.filter.type = 'lowpass';
+          d.nodes.filter.frequency.setTargetAtTime(20000, audioCtx.currentTime, 0.03);
+        } else if (d.filter < 0) {
+          d.nodes.filter.type = 'lowpass';
+          const freq = 20000 * Math.pow(0.015, Math.abs(d.filter));
+          d.nodes.filter.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.03);
+        } else {
+          d.nodes.filter.type = 'highpass';
+          const freq = 60 + Math.pow(d.filter, 2) * 4500;
+          d.nodes.filter.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.03);
+        }
+      }
+
+      if (d.mode === 'YT' && d.ytReady && d.ytPlayer && typeof d.ytPlayer.setVolume === 'function') {
+        const ytVol = Math.round(combined * mixer.masterVol * 100);
+        d.ytPlayer.setVolume(Math.min(100, Math.max(0, ytVol)));
+      }
+    }
+
+    function applyAllMix() {
+      applyDeckMix('A');
+      applyDeckMix('B');
+      if (masterGain && audioCtx) {
+        masterGain.gain.setTargetAtTime(mixer.masterVol, audioCtx.currentTime, 0.02);
+      }
+    }
+
+    /*************************************************************************
+     * YouTube IFrame API Setup
+     *************************************************************************/
+    let ytApiReady = false;
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiReady = true;
+    };
+
+    function loadYouTubeToDeck(id, videoId, customTitle = '', customBpm = null) {
+      if (!videoId) {
+        showToast('Invalid YouTube URL or Video ID');
+        return;
+      }
+      ensureAudioContext();
+      const d = decks[id];
+
+      // Stop local audio if active
+      if (d.audioEl) {
+        d.audioEl.pause();
+      }
+      d.mode = 'YT';
+      d.playing = false;
+      d.loop.active = false;
+      d.hotCues = [null, null, null, null];
+      d.cuePoint = 0;
+      if (customBpm) d.bpm = customBpm;
+      d.title = customTitle || `YouTube Track (${videoId})`;
+      document.getElementById(`title${id}`).textContent = d.title;
+      document.getElementById(`bpm${id}`).textContent = d.bpm.toFixed(1);
+      const badge = document.getElementById(`badge${id}`);
+      badge.textContent = 'YT EMBED';
+      badge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40';
+      document.getElementById(`ytPlaceholder${id}`).classList.add('hidden');
+      document.getElementById(`waveHint${id}`).classList.add('hidden');
+      updateHotCueUI(id);
+      updatePlayBtnUI(id);
+
+      const container = document.getElementById(`ytContainer${id}`);
+      const isStandardHttp = (window.location.protocol === 'https:' || window.location.protocol === 'http:') &&
+        window.location.hostname &&
+        !window.location.hostname.includes('localhost') === false ? true : Boolean(window.location.hostname);
+      const isEmbeddedPreview = (window.self !== window.top);
+      const iframeId = `ytIframe${id}`;
+      // Use youtube-nocookie.com and omit conflicting origin/enablejsapi params inside sandboxed previews to avoid Error 153
+      const baseHost = d.useStandardYtHost ? 'https://www.youtube.com' : 'https://www.youtube-nocookie.com';
+      const queryParams = new URLSearchParams({
+        rel: '0',
+        modestbranding: '1',
+        playsinline: '1',
+      });
+      if (!isEmbeddedPreview && isStandardHttp) {
+        queryParams.set('enablejsapi', '1');
+      }
+      const embedUrl = `${baseHost}/embed/${videoId}?${queryParams.toString()}`;
+
+      // Clean direct iframe embed with strict-origin-when-cross-origin & fallback links
+      container.innerHTML = `
+        <iframe
+          id="${iframeId}"
+          src="${embedUrl}"
+          class="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+        ></iframe>
+        <div class="absolute bottom-1 right-1 flex items-center gap-1">
+          <button
+            type="button"
+            onclick="toggleYtEmbedHost('${id}', '${videoId}')"
+            class="px-1.5 py-0.5 rounded bg-black/75 hover:bg-slate-700 text-[9px] font-mono text-cyan-300 transition"
+            title="Switch between youtube-nocookie.com and youtube.com if Error 153 occurs"
+          >
+            ${d.useStandardYtHost ? 'Try NoCookie' : 'Try YT.com'}
+          </button>
+          <a
+            href="https://www.youtube.com/watch?v=${videoId}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-1.5 py-0.5 rounded bg-black/75 hover:bg-red-600/90 text-[9px] font-mono text-white/90 transition"
+            title="Open directly on YouTube if embedding is disabled by owner"
+          >
+            Watch on YT ↗
+          </a>
+        </div>
+        <div id="ytPlaceholder${id}" class="hidden"></div>
+      `;
+
+      // Wire YT IFrame API controller only when not in a restricted preview iframe
+      if (!isEmbeddedPreview && ytApiReady && window.YT && window.YT.Player) {
+        try {
+          d.ytPlayer = new YT.Player(iframeId, {
+            events: {
+              onReady: () => {
+                d.ytReady = true;
+                d.duration = d.ytPlayer.getDuration() || 0;
+                d.ytPlayer.setPlaybackRate(d.rate);
+                applyDeckMix(id);
+                showToast(`Deck ${id} YouTube Ready`);
+              },
+              onStateChange: (e) => {
+                if (e.data === YT.PlayerState.PLAYING) {
+                  d.playing = true;
+                  const vData = d.ytPlayer.getVideoData ? d.ytPlayer.getVideoData() : null;
+                  if (vData && vData.title && !customTitle) {
+                    d.title = vData.title;
+                    document.getElementById(`title${id}`).textContent = d.title;
+                  }
+                } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
+                  d.playing = false;
+                }
+                updatePlayBtnUI(id);
+              },
+              onError: () => {
+                showToast(`Deck ${id}: Embed blocked by owner — use "Watch on YT ↗"`);
+              }
+            }
+          });
+        } catch (err) {
+          d.ytReady = false;
+        }
+      } else {
+        d.ytReady = false;
+        showToast(`Loaded YT embed to Deck ${id} (click play inside video)`);
+      }
+    }
+
+    function toggleYtEmbedHost(id, videoId) {
+      const d = decks[id];
+      d.useStandardYtHost = !d.useStandardYtHost;
+      loadYouTubeToDeck(id, videoId, d.title, d.bpm);
+    }
+
+    function loadSpotifyToDeck(id, sp) {
+      if (!sp || !sp.id) {
+        showToast('Invalid Spotify URL');
+        return;
+      }
+      ensureAudioContext();
+      const d = decks[id];
+      if (d.audioEl) d.audioEl.pause();
+      if (d.ytPlayer && typeof d.ytPlayer.pauseVideo === 'function') {
+        try { d.ytPlayer.pauseVideo(); } catch (e) {}
+      }
+
+      d.mode = 'SPOTIFY';
+      d.playing = false;
+      d.ytReady = false;
+      d.loop.active = false;
+      d.hotCues = [null, null, null, null];
+      d.cuePoint = 0;
+      d.title = `Spotify ${sp.type} (${sp.id.slice(0, 8)}…)`;
+      document.getElementById(`title${id}`).textContent = d.title;
+      const badge = document.getElementById(`badge${id}`);
+      badge.textContent = 'SPOTIFY';
+      badge.className = 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      document.getElementById(`waveHint${id}`).classList.add('hidden');
+      updateHotCueUI(id);
+      updatePlayBtnUI(id);
+
+      const container = document.getElementById(`ytContainer${id}`);
+      container.innerHTML = `
+        <iframe
+          src="https://open.spotify.com/embed/${sp.type}/${sp.id}?utm_source=generator&theme=0"
+          class="w-full h-full border-0"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+        ></iframe>
+        <div id="ytPlaceholder${id}" class="hidden"></div>
+      `;
+      showToast(`Loaded Spotify ${sp.type} to Deck ${id}`);
+    }
+
+    function loadUrlToDeck(id, rawInput) {
+      const sp = parseSpotifyEmbed(rawInput);
+      if (sp) return loadSpotifyToDeck(id, sp);
+      const vid = parseYouTubeId(rawInput);
+      if (vid) return loadYouTubeToDeck(id, vid);
+      showToast('Paste a valid YouTube or Spotify URL');
+    }
+
+    function togglePlay(id) {
+      ensureAudioContext();
+      const d = decks[id];
+      if (d.mode === 'LOCAL' && d.audioEl) {
+        if (d.playing) {
+          d.audioEl.pause();
+        } else {
+          d.audioEl.play().catch(err => showToast(`Playback error: ${err.message}`));
+        }
+      } else if (d.mode === 'YT') {
+        if (d.ytReady && d.ytPlayer && typeof d.ytPlayer.playVideo === 'function') {
+          if (d.playing) {
+            d.ytPlayer.pauseVideo();
+          } else {
+            d.ytPlayer.playVideo();
+          }
+        } else {
+          showToast(`Click Play inside Deck ${id}'s YouTube video`);
+        }
+      } else if (d.mode === 'SPOTIFY') {
+        showToast(`Click Play inside Deck ${id}'s Spotify player`);
+      }
+    }
+
+    function seekDeck(id, sec) {
+      const d = decks[id];
+      if (d.duration > 0) sec = Math.max(0, Math.min(d.duration, sec));
+      if (d.mode === 'LOCAL' && d.audioEl) {
+        d.audioEl.currentTime = sec;
+      } else if (d.mode === 'YT' && d.ytReady) {
+        d.ytPlayer.seekTo(sec, true);
+      }
+      d.currentTime = sec;
+    }
+
+    function getCurrentTime(id) {
+      const d = decks[id];
+      if (d.mode === 'LOCAL' && d.audioEl) return d.audioEl.currentTime || 0;
+      if (d.mode === 'YT' && d.ytReady && d.ytPlayer.getCurrentTime) return d.ytPlayer.getCurrentTime() || 0;
+      return 0;
+    }
+
+    function getDuration(id) {
+      const d = decks[id];
+      if (d.mode === 'LOCAL' && d.audioEl) return d.audioEl.duration || 0;
+      if (d.mode === 'YT' && d.ytReady && d.ytPlayer.getDuration) return d.ytPlayer.getDuration() || 0;
+      return 0;
+    }
+
+    function setDeckRate(id, rate) {
+      const d = decks[id];
+      d.rate = Math.max(0.5, Math.min(1.5, rate));
+      if (d.mode === 'LOCAL' && d.audioEl) d.audioEl.playbackRate = d.rate;
+      if (d.mode === 'YT' && d.ytReady && d.ytPlayer.setPlaybackRate) d.ytPlayer.setPlaybackRate(d.rate);
+
+      document.getElementById(`pitch${id}`).value = d.rate;
+      const pct = ((d.rate - 1) * 100).toFixed(1);
+      document.getElementById(`pitchVal${id}`).textContent = `${pct > 0 ? '+' : ''}${pct}%`;
+      document.getElementById(`jogSpeed${id}`).textContent = `${d.rate.toFixed(2)}x`;
+      document.getElementById(`bpm${id}`).textContent = (d.bpm * d.rate).toFixed(1);
+    }
+
+    function updateHotCueUI(id) {
+      const d = decks[id];
+      const activeClass = id === 'A'
+        ? 'bg-cyan-500/30 border-cyan-400 text-cyan-200'
+        : 'bg-amber-500/30 border-amber-400 text-amber-200';
+      document.querySelectorAll(`.hotcue-btn[data-deck="${id}"]`).forEach(btn => {
+        const idx = parseInt(btn.dataset.cue, 10);
+        if (d.hotCues[idx] !== null) {
+          btn.className = `btn-pad hotcue-btn py-1.5 rounded border text-[10px] font-mono font-bold ${activeClass}`;
+        } else {
+          btn.className = 'btn-pad hotcue-btn py-1.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono font-bold text-slate-400 hover:text-white';
+        }
+      });
+    }
+
+    // Bind Deck Buttons
+    ['A', 'B'].forEach(id => {
+      document.getElementById(`play${id}`).addEventListener('click', () => togglePlay(id));
+      document.getElementById(`cue${id}`).addEventListener('click', () => {
+        const d = decks[id];
+        if (d.playing) {
+          togglePlay(id);
+          seekDeck(id, d.cuePoint);
+        } else {
+          d.cuePoint = getCurrentTime(id);
+          showToast(`Deck ${id} Cue set @ ${formatTime(d.cuePoint)}`);
+        }
+      });
+      document.getElementById(`sync${id}`).addEventListener('click', () => {
+        const otherId = id === 'A' ? 'B' : 'A';
+        const targetBpm = decks[otherId].bpm * decks[otherId].rate;
+        const neededRate = targetBpm / decks[id].bpm;
+        setDeckRate(id, neededRate);
+        showToast(`Deck ${id} synced to ${targetBpm.toFixed(1)} BPM`);
+      });
+
+      // Pitch
+      document.getElementById(`pitch${id}`).addEventListener('input', e => setDeckRate(id, parseFloat(e.target.value)));
+      document.getElementById(`pitchReset${id}`).addEventListener('click', () => setDeckRate(id, 1));
+
+      // Hot Cues
+      document.querySelectorAll(`.hotcue-btn[data-deck="${id}"]`).forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.cue, 10);
+          const d = decks[id];
+          if (d.hotCues[idx] === null) {
+            d.hotCues[idx] = getCurrentTime(id);
+            updateHotCueUI(id);
+            showToast(`Deck ${id} Hot Cue ${idx + 1} set`);
+          } else {
+            seekDeck(id, d.hotCues[idx]);
+          }
+        });
+      });
+
+      // Auto Loop
+      document.querySelectorAll(`.loop-btn[data-deck="${id}"]`).forEach(btn => {
+        btn.addEventListener('click', () => {
+          const beats = parseInt(btn.dataset.beats, 10);
+          const d = decks[id];
+          const secPerBeat = 60 / (d.bpm * d.rate);
+          const now = getCurrentTime(id);
+          d.loop = { active: true, start: now, end: now + secPerBeat * beats, beats };
+          document.getElementById(`loopExit${id}`).classList.remove('hidden');
+          showToast(`Deck ${id} ${beats}-beat loop ON`);
+        });
+      });
+      document.getElementById(`loopExit${id}`).addEventListener('click', () => {
+        decks[id].loop.active = false;
+        document.getElementById(`loopExit${id}`).classList.add('hidden');
+        showToast(`Deck ${id} loop OFF`);
+      });
+
+      // Waveform click-to-seek
+      document.getElementById(`waveWrap${id}`).addEventListener('click', e => {
+        const dur = getDuration(id);
+        if (dur <= 0) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        seekDeck(id, ratio * dur);
+      });
+
+      // Drag-and-drop local audio onto deck card
+      const card = document.getElementById(`deck${id}Card`);
+      card.addEventListener('dragover', e => { e.preventDefault(); card.classList.add('drop-active'); });
+      card.addEventListener('dragleave', () => card.classList.remove('drop-active'));
+      card.addEventListener('drop', e => {
+        e.preventDefault();
+        card.classList.remove('drop-active');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('audio/')) loadLocalFileToDeck(id, file);
+      });
+
+      // Interactive Jog Wheel Drag (Scratch / Nudge)
+      const jog = document.getElementById(`jog${id}`);
+      let dragging = false;
+      let lastX = 0;
+      jog.addEventListener('pointerdown', e => {
+        dragging = true;
+        lastX = e.clientX;
+        jog.setPointerCapture(e.pointerId);
+      });
+      jog.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        lastX = e.clientX;
+        decks[id].jogAngle += dx * 1.4;
+        const deltaSec = dx * 0.03;
+        seekDeck(id, getCurrentTime(id) + deltaSec);
+      });
+      jog.addEventListener('pointerup', () => { dragging = false; });
+    });
+
+    /*************************************************************************
+     * Tactile Rotary Knobs (Vertical drag, double-click to reset)
+     *************************************************************************/
+    function renderKnobRotation(el) {
+      const min = parseFloat(el.dataset.min);
+      const max = parseFloat(el.dataset.max);
+      const val = parseFloat(el.dataset.value);
+      const norm = (val - min) / (max - min);
+      const deg = -135 + norm * 270;
+      el.style.transform = `rotate(${deg}deg)`;
+    }
+
+    document.querySelectorAll('.knob').forEach(knob => {
+      renderKnobRotation(knob);
+      let dragging = false;
+      let startY = 0;
+      let startVal = 0;
+
+      knob.addEventListener('pointerdown', e => {
+        dragging = true;
+        startY = e.clientY;
+        startVal = parseFloat(knob.dataset.value);
+        knob.setPointerCapture(e.pointerId);
+      });
+
+      knob.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const min = parseFloat(knob.dataset.min);
+        const max = parseFloat(knob.dataset.max);
+        const dy = startY - e.clientY;
+        const range = max - min;
+        const nextVal = Math.max(min, Math.min(max, startVal + (dy / 110) * range));
+        knob.dataset.value = nextVal.toFixed(3);
+        renderKnobRotation(knob);
+        applyKnobToDeck(knob.dataset.deck, knob.dataset.param, nextVal);
+      });
+
+      knob.addEventListener('pointerup', () => { dragging = false; });
+
+      knob.addEventListener('dblclick', () => {
+        const def = parseFloat(knob.dataset.default);
+        knob.dataset.value = def;
+        renderKnobRotation(knob);
+        applyKnobToDeck(knob.dataset.deck, knob.dataset.param, def);
+      });
+    });
+
+    function applyKnobToDeck(id, param, val) {
+      const d = decks[id];
+      if (param === 'gain') d.gain = val;
+      else if (param === 'filter') d.filter = val;
+      else d.eq[param] = val;
+      applyDeckMix(id);
+    }
+
+    /*************************************************************************
+     * Mixer Controls (Faders, Crossfader, Auto-Mix, PFL, Master)
+     *************************************************************************/
+    document.getElementById('faderA').addEventListener('input', e => { decks.A.fader = parseFloat(e.target.value); applyDeckMix('A'); });
+    document.getElementById('faderB').addEventListener('input', e => { decks.B.fader = parseFloat(e.target.value); applyDeckMix('B'); });
+    document.getElementById('crossfader').addEventListener('input', e => {
+      cancelAnimationFrame(mixer.autoMixRaf);
+      mixer.crossfader = parseFloat(e.target.value);
+      applyAllMix();
+    });
+    document.getElementById('masterVolume').addEventListener('input', e => {
+      mixer.masterVol = parseFloat(e.target.value);
+      document.getElementById('masterVolText').textContent = `${Math.round(mixer.masterVol * 100)}%`;
+      applyAllMix();
+    });
+
+    document.getElementById('xfCurveBtn').addEventListener('click', e => {
+      mixer.curve = mixer.curve === 'BLEND' ? 'CUT' : 'BLEND';
+      e.currentTarget.textContent = `CURVE: ${mixer.curve}`;
+      applyAllMix();
+    });
+
+    // Auto-Mix Transition (also auto-loads next queued track to idle deck)
+    document.getElementById('autoMixBtn').addEventListener('click', () => {
+      cancelAnimationFrame(mixer.autoMixRaf);
+      const durSec = parseFloat(document.getElementById('autoMixDur').value);
+      const startX = mixer.crossfader;
+      const targetX = startX < 0.5 ? 1 : 0;
+      const targetDeckId = targetX === 1 ? 'B' : 'A';
+
+      // Auto-load next track from Up Next Queue into the target idle deck if empty/paused
+      if (upNextQueue.length > 0 && !decks[targetDeckId].playing) {
+        const nextTrack = upNextQueue.shift();
+        renderQueue();
+        loadYouTubeToDeck(targetDeckId, nextTrack.id, nextTrack.title, nextTrack.bpm);
+      }
+
+      const startTime = performance.now();
+      showToast(`Auto-Mix to Deck ${targetDeckId} (${durSec}s)`);
+
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / (durSec * 1000));
+        mixer.crossfader = startX + (targetX - startX) * t;
+        document.getElementById('crossfader').value = mixer.crossfader;
+        applyAllMix();
+        if (t < 1) mixer.autoMixRaf = requestAnimationFrame(step);
+      }
+      mixer.autoMixRaf = requestAnimationFrame(step);
+    });
+
+    // PFL toggles (visual cue indicator)
+    ['A', 'B'].forEach(id => {
+      document.getElementById(`pfl${id}`).addEventListener('click', e => {
+        decks[id].pfl = !decks[id].pfl;
+        e.currentTarget.classList.toggle('bg-emerald-500/25', decks[id].pfl);
+        e.currentTarget.classList.toggle('border-emerald-400', decks[id].pfl);
+        e.currentTarget.classList.toggle('text-emerald-300', decks[id].pfl);
+      });
+    });
+
+    /*************************************************************************
+     * Synthesized Performance FX Unit (Always Works via Web Audio API)
+     *************************************************************************/
+    document.getElementById('fxEcho').addEventListener('click', e => {
+      ensureAudioContext();
+      mixer.fxEcho = !mixer.fxEcho;
+      delayWet.gain.setTargetAtTime(mixer.fxEcho ? 0.55 : 0, audioCtx.currentTime, 0.04);
+      e.currentTarget.classList.toggle('bg-purple-600/35', mixer.fxEcho);
+      e.currentTarget.classList.toggle('border-purple-400', mixer.fxEcho);
+      e.currentTarget.classList.toggle('text-purple-200', mixer.fxEcho);
+    });
+
+    document.getElementById('fxLpf').addEventListener('click', e => {
+      ensureAudioContext();
+      mixer.fxLpf = !mixer.fxLpf;
+      masterLpf.frequency.setTargetAtTime(mixer.fxLpf ? 650 : 20000, audioCtx.currentTime, 0.08);
+      e.currentTarget.classList.toggle('bg-cyan-600/35', mixer.fxLpf);
+      e.currentTarget.classList.toggle('border-cyan-400', mixer.fxLpf);
+      e.currentTarget.classList.toggle('text-cyan-200', mixer.fxLpf);
+    });
+
+    // Airhorn Synth Pad
+    document.getElementById('fxHorn').addEventListener('click', () => {
+      ensureAudioContext();
+      const now = audioCtx.currentTime;
+      [440, 446, 554, 659].forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + 0.55);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.62);
+      });
+    });
+
+    // Riser Synth Pad
+    document.getElementById('fxRiser').addEventListener('click', () => {
+      ensureAudioContext();
+      const now = audioCtx.currentTime;
+      const bufSize = audioCtx.sampleRate * 1.4;
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const filt = audioCtx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(220, now);
+      filt.frequency.exponentialRampToValueAtTime(4200, now + 1.3);
+      filt.Q.value = 3;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.25, now + 1.2);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+      noise.connect(filt);
+      filt.connect(gain);
+      gain.connect(masterGain);
+      noise.start(now);
+      noise.stop(now + 1.4);
+    });
+
+    /*************************************************************************
+     * Integrated YouTube Search, Curated Crate & Up Next Queue ("Lineup")
+     *************************************************************************/
+    function setSearchStatus(text, fallbackQuery = '') {
+      document.getElementById('searchStatusText').innerHTML = text;
+      const fb = document.getElementById('openYtSearchFallback');
+      if (fallbackQuery) {
+        fb.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(fallbackQuery)}`;
+        fb.classList.remove('hidden');
+      } else {
+        fb.classList.add('hidden');
+      }
+    }
+
+    function renderCrate(list = currentResults) {
+      currentResults = list;
+      const tbody = document.getElementById('crateBody');
+      tbody.innerHTML = '';
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="3" class="px-3 py-6 text-center text-slate-500 font-mono text-[11px]">No matching tracks. Try another query or paste a YouTube URL.</td></tr>`;
+        return;
+      }
+      list.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-[#161c28] transition';
+        tr.innerHTML = `
+          <td class="px-3 py-2 font-medium text-slate-200 max-w-[220px] truncate" title="${item.title}">${item.title}</td>
+          <td class="px-3 py-2 font-mono text-slate-400 hidden sm:table-cell">${item.bpm || 124}</td>
+          <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+            <button data-idx="${idx}" data-target="A" class="crate-load px-2 py-1 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-500/40 text-cyan-300 text-[10px] font-bold">Load A</button>
+            <button data-idx="${idx}" data-target="B" class="crate-load px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-300 text-[10px] font-bold">Load B</button>
+            <button data-idx="${idx}" class="crate-queue px-2 py-1 rounded bg-purple-600/25 hover:bg-purple-600/45 border border-purple-500/40 text-purple-200 text-[10px] font-bold">+ Queue</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.querySelectorAll('.crate-load').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = currentResults[parseInt(btn.dataset.idx, 10)];
+          loadYouTubeToDeck(btn.dataset.target, item.id, item.title, item.bpm || 124);
+        });
+      });
+      document.querySelectorAll('.crate-queue').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = currentResults[parseInt(btn.dataset.idx, 10)];
+          addToQueue(item);
+        });
+      });
+    }
+
+    function addToQueue(item) {
+      upNextQueue.push({ ...item });
+      renderQueue();
+      showToast(`Queued: ${item.title.slice(0, 32)}...`);
+    }
+
+    function renderQueue() {
+      document.getElementById('queueCount').textContent = upNextQueue.length;
+      const listEl = document.getElementById('queueList');
+      if (upNextQueue.length === 0) {
+        listEl.innerHTML = `<div class="text-center text-[11px] font-mono text-slate-500 py-8">Queue is empty. Click <strong class="text-purple-300">+ Queue</strong> on any track to line it up.</div>`;
+        return;
+      }
+      listEl.innerHTML = '';
+      upNextQueue.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-2 py-1.5 hover:bg-[#161b29] rounded transition';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="text-[10px] font-mono text-purple-400 font-bold w-4">${idx + 1}.</span>
+            <span class="text-[11px] text-slate-200 truncate" title="${item.title}">${item.title}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-qidx="${idx}" data-dir="-1" class="q-move px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]" title="Move Up">↑</button>
+            <button data-qidx="${idx}" data-dir="1" class="q-move px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]" title="Move Down">↓</button>
+            <button data-qidx="${idx}" data-deck="A" class="q-load px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-300 text-[9px] font-bold">A</button>
+            <button data-qidx="${idx}" data-deck="B" class="q-load px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[9px] font-bold">B</button>
+            <button data-qidx="${idx}" class="q-remove px-1.5 py-0.5 rounded bg-red-500/15 hover:bg-red-500/35 text-red-300 text-[10px]" title="Remove">×</button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+
+      listEl.querySelectorAll('.q-move').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.qidx, 10);
+          const j = i + parseInt(btn.dataset.dir, 10);
+          if (j < 0 || j >= upNextQueue.length) return;
+          [upNextQueue[i], upNextQueue[j]] = [upNextQueue[j], upNextQueue[i]];
+          renderQueue();
+        });
+      });
+      listEl.querySelectorAll('.q-load').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.qidx, 10);
+          const [item] = upNextQueue.splice(i, 1);
+          renderQueue();
+          loadYouTubeToDeck(btn.dataset.deck, item.id, item.title, item.bpm || 124);
+        });
+      });
+      listEl.querySelectorAll('.q-remove').forEach(btn => {
+        btn.addEventListener('click', () => {
+          upNextQueue.splice(parseInt(btn.dataset.qidx, 10), 1);
+          renderQueue();
+        });
+      });
+    }
+
+    async function searchYouTube(query) {
+      const q = (query || '').trim();
+      // If user pasted a direct Spotify or YouTube URL/ID, load it to top of results
+      const sp = parseSpotifyEmbed(q);
+      if (sp) {
+        renderCrate([{ id: `spotify:${sp.type}:${sp.id}`, title: `Spotify ${sp.type} (${sp.id})`, source: 'SPOTIFY', bpm: 124, sp }]);
+        setSearchStatus(`<i class="fa-brands fa-spotify text-emerald-400 mr-1.5"></i>Detected Spotify ${sp.type} — click Load A or Load B`);
+        return;
+      }
+
+      const directId = parseYouTubeId(q);
+      if (directId) {
+        renderCrate([{ id: directId, title: `YouTube Track (${directId})`, source: 'YT', bpm: 124 }]);
+        setSearchStatus(`<i class="fa-solid fa-link text-emerald-400 mr-1.5"></i>Detected Video ID: <strong>${directId}</strong> — click Load A, Load B, or + Queue`);
+        return;
+      }
+
+      setSearchStatus(`<i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-1.5"></i>Searching YouTube for "${q}"...`, q);
+
+      // 1. Try optional YouTube Data API v3 Key from localStorage
+      const apiKey = localStorage.getItem('nexus_yt_api_key');
+      if (apiKey) {
+        try {
+          const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(q)}&key=${encodeURIComponent(apiKey)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.items && data.items.length) {
+              const mapped = data.items.map(it => ({
+                id: it.id.videoId,
+                title: it.snippet.title,
+                source: 'YT API',
+                bpm: 124,
+              }));
+              renderCrate(mapped);
+              setSearchStatus(`<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i>Official YT API results for "${q}"`, q);
+              return;
+            }
+          }
+        } catch (e) { /* fall through to public instances */ }
+      }
+
+      // 2. Try public Piped / Invidious JSON APIs
+      const pipedInstances = ['https://pipedapi.kavin.rocks', 'https://pipedapi.adminforge.de'];
+      for (const host of pipedInstances) {
+        try {
+          const res = await fetch(`${host}/search?q=${encodeURIComponent(q)}&filter=music_songs`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const items = (data.items || []).filter(it => it.url && it.url.includes('watch?v=')).slice(0, 12);
+          if (items.length) {
+            const mapped = items.map(it => ({
+              id: parseYouTubeId(it.url),
+              title: it.title || 'YouTube Track',
+              source: 'YT',
+              bpm: 124,
+            })).filter(it => it.id);
+            if (mapped.length) {
+              renderCrate(mapped);
+              setSearchStatus(`<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i>Live search results for "${q}"`, q);
+              return;
+            }
+          }
+        } catch (e) { /* continue */ }
+      }
+
+      // 3. Fallback: Filter curated starter crate + open-on-YouTube link
+      const filtered = starterCrate.filter(it => it.title.toLowerCase().includes(q.toLowerCase()));
+      renderCrate(filtered.length ? filtered : starterCrate);
+      setSearchStatus(`<i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1.5"></i>Live search blocked by network/CORS. Add a free YT API key in <i class="fa-solid fa-gear"></i> or open search on YouTube and paste the link back.`, q);
+    }
+
+    renderCrate(starterCrate);
+    renderQueue();
+
+    document.getElementById('ytSearchBtn').addEventListener('click', () => searchYouTube(document.getElementById('ytInput').value));
+    document.getElementById('ytInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') searchYouTube(e.target.value);
+    });
+    document.getElementById('loadYtA').addEventListener('click', () => {
+      const vid = parseYouTubeId(document.getElementById('ytInput').value);
+      loadYouTubeToDeck('A', vid);
+    });
+    document.getElementById('loadYtB').addEventListener('click', () => {
+      const vid = parseYouTubeId(document.getElementById('ytInput').value);
+      loadYouTubeToDeck('B', vid);
+    });
+    document.getElementById('addQueueFromInputBtn').addEventListener('click', () => {
+      const vid = parseYouTubeId(document.getElementById('ytInput').value);
+      if (!vid) return showToast('Enter a valid YouTube URL or Video ID to queue');
+      addToQueue({ id: vid, title: `YouTube Track (${vid})`, source: 'YT', bpm: 124 });
+      document.getElementById('ytInput').value = '';
+    });
+    document.getElementById('clearQueueBtn').addEventListener('click', () => {
+      upNextQueue = [];
+      renderQueue();
+    });
+
+    // Settings drawer for optional YouTube Data API v3 Key
+    const savedKey = localStorage.getItem('nexus_yt_api_key');
+    if (savedKey) document.getElementById('ytApiKeyInput').value = savedKey;
+    document.getElementById('toggleSettingsBtn').addEventListener('click', () => {
+      document.getElementById('apiSettingsDrawer').classList.toggle('hidden');
+    });
+    document.getElementById('saveApiKeyBtn').addEventListener('click', () => {
+      const val = document.getElementById('ytApiKeyInput').value.trim();
+      if (!val) return showToast('Paste a valid YouTube Data API v3 key first');
+      localStorage.setItem('nexus_yt_api_key', val);
+      showToast('YouTube API Key saved locally');
+      document.getElementById('apiSettingsDrawer').classList.add('hidden');
+    });
+    document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+      localStorage.removeItem('nexus_yt_api_key');
+      document.getElementById('ytApiKeyInput').value = '';
+      showToast('YouTube API Key cleared');
+    });
+
+    document.getElementById('fileInputA').addEventListener('change', e => loadLocalFileToDeck('A', e.target.files[0]));
+    document.getElementById('fileInputB').addEventListener('change', e => loadLocalFileToDeck('B', e.target.files[0]));
+
+    // Header toggles
+    document.getElementById('infoBtn').addEventListener('click', () => {
+      document.getElementById('infoBanner').classList.toggle('hidden');
+    });
+    document.getElementById('closeInfoBtn').addEventListener('click', () => {
+      document.getElementById('infoBanner').classList.add('hidden');
+    });
+    document.getElementById('toggleCrateBtn').addEventListener('click', () => {
+      document.getElementById('cratePanel').classList.toggle('hidden');
+    });
+
+    /*************************************************************************
+     * Animation Loop: Waveforms, Jog Wheels, Timers, Loops & VU Meters
+     *************************************************************************/
+    const freqBufA = new Uint8Array(64);
+    const freqBufB = new Uint8Array(64);
+
+    function resizeCanvas(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.max(1, Math.floor(rect.width));
+        canvas.height = Math.max(1, Math.floor(rect.height));
+      }
+    }
+
+    function drawWaveform(id, freqBuf) {
+      const d = decks[id];
+      const canvas = document.getElementById(`wave${id}`);
+      resizeCanvas(canvas);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const accent = id === 'A' ? '#00e5ff' : '#ff9100';
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw subtle beat grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+
+      if (d.mode === 'EMPTY') return;
+
+      const dur = getDuration(id);
+      const cur = getCurrentTime(id);
+      const prog = dur > 0 ? Math.min(1, cur / dur) : 0;
+
+      // Bars
+      const barCount = 48;
+      const barW = w / barCount;
+      for (let i = 0; i < barCount; i++) {
+        let amp = 0.2;
+        if (d.mode === 'LOCAL' && d.nodes && d.playing) {
+          amp = (freqBuf[i % freqBuf.length] / 255) * 0.9 + 0.08;
+        } else {
+          // Simulated beat-grid waveform for YouTube / paused state
+          const wave = Math.sin(i * 0.55 + (d.playing ? cur * 4 : 0)) * 0.35 + 0.45;
+          amp = wave * (d.playing ? 0.95 : 0.45);
+        }
+        const barH = amp * h * 0.85;
+        const x = i * barW;
+        ctx.fillStyle = (i / barCount) <= prog ? accent : 'rgba(148, 163, 184, 0.28)';
+        ctx.fillRect(x + 1, (h - barH) / 2, Math.max(1, barW - 2), barH);
+      }
+
+      // Loop highlight
+      if (d.loop.active && dur > 0) {
+        const lx1 = (d.loop.start / dur) * w;
+        const lx2 = (d.loop.end / dur) * w;
+        ctx.fillStyle = id === 'A' ? 'rgba(0,229,255,0.16)' : 'rgba(255,145,0,0.16)';
+        ctx.fillRect(lx1, 0, Math.max(2, lx2 - lx1), h);
+      }
+
+      // Playhead cursor
+      const px = prog * w;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - 1, 0, 2, h);
+    }
+
+    function animate() {
+      ['A', 'B'].forEach(id => {
+        const d = decks[id];
+        const cur = getCurrentTime(id);
+        const dur = getDuration(id);
+
+        // Enforce auto-loop
+        if (d.playing && d.loop.active && cur >= d.loop.end) {
+          seekDeck(id, d.loop.start);
+        }
+
+        // Update time readouts
+        document.getElementById(`timeElapsed${id}`).textContent = formatTime(cur);
+        document.getElementById(`timeRemain${id}`).textContent = `-${formatTime(Math.max(0, dur - cur))}`;
+
+        // Rotate jog wheel smoothly when playing
+        if (d.playing) {
+          d.jogAngle = (d.jogAngle + 1.8 * d.rate) % 360;
+        }
+        document.getElementById(`jog${id}`).style.transform = `rotate(${d.jogAngle}deg)`;
+
+        // Compute VU Level
+        const fBuf = id === 'A' ? freqBufA : freqBufB;
+        let lvl = 0;
+        if (d.mode === 'LOCAL' && d.nodes && d.playing) {
+          d.nodes.analyser.getByteFrequencyData(fBuf);
+          let sum = 0;
+          for (let i = 0; i < fBuf.length; i++) sum += fBuf[i];
+          lvl = (sum / (fBuf.length * 255)) * 1.6;
+        } else if ((d.mode === 'YT' || d.mode === 'SPOTIFY') && d.playing) {
+          lvl = 0.45 + Math.random() * 0.35;
+        }
+        const xf = getCrossfaderGains()[id];
+        d.vuLevel = d.vuLevel * 0.72 + (lvl * d.fader * xf) * 0.28;
+        updateVuMeter(`vu${id}`, d.vuLevel);
+
+        drawWaveform(id, fBuf);
+      });
+
+      // Mini Master VU
+      const mLvl = Math.min(1, (decks.A.vuLevel + decks.B.vuLevel) * 0.65 * mixer.masterVol);
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`mvu${i}`);
+        el.className = 'w-1 rounded-sm h-full ' + (mLvl >= i * 0.22
+          ? (i === 4 ? 'bg-red-500' : i === 3 ? 'bg-amber-400' : 'bg-emerald-400')
+          : 'bg-slate-800');
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // Wire Load A/B buttons to handle both YouTube and Spotify URLs
+    document.getElementById('loadYtA').addEventListener('click', () => {
+      loadUrlToDeck('A', document.getElementById('ytInput').value);
+    });
+    document.getElementById('loadYtB').addEventListener('click', () => {
+      loadUrlToDeck('B', document.getElementById('ytInput').value);
+    });
+
+    // Start animation loop on load
+    window.addEventListener('load', () => {
+      applyAllMix();
+      requestAnimationFrame(animate);
+    });
+  </script>
+</body>
+</html>
